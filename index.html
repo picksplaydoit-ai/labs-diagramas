@@ -1,0 +1,1435 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>LabSketch Master</title>
+    <style>
+        :root {
+            --primary: #1a73e8;
+            --primary-dark: #1557b0;
+            --accent: #10b981;
+            --danger: #d93025;
+            --sidebar-bg: #ffffff;
+            --canvas-bg: #f8f9fa;
+            --border-color: #dadce0;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            display: flex;
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+            background-color: var(--canvas-bg);
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        /* SIDEBAR */
+        #sidebar {
+            width: 300px;
+            background: var(--sidebar-bg);
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            position: absolute;
+            left: 0; top: 0; bottom: 0;
+            transform: translateX(-100%);
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            z-index: 2000;
+            box-shadow: 4px 0 20px rgba(0,0,0,0.15);
+        }
+
+        #sidebar.open { transform: translateX(0); }
+
+        .sidebar-header {
+            padding: 16px;
+            background: var(--primary);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-shrink: 0;
+        }
+
+        .sidebar-header h2 {
+            font-size: 1rem;
+            font-weight: 800;
+            color: white;
+            letter-spacing: 0.3px;
+        }
+
+        #close-sidebar {
+            border: none;
+            background: rgba(255,255,255,0.2);
+            color: white;
+            font-size: 1.4rem;
+            cursor: pointer;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
+        }
+
+        .category-container {
+            flex: 1;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            background: #fafafa;
+        }
+
+        .category-group { border-bottom: 1px solid #eee; }
+
+        .category-header {
+            padding: 14px 16px;
+            background: white;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            user-select: none;
+            min-height: 52px;
+        }
+
+        .category-header:active { background: #f0f4ff; }
+
+        .category-title {
+            font-size: 0.72rem;
+            font-weight: 800;
+            color: var(--primary-dark);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .category-icon {
+            transition: transform 0.3s;
+            font-size: 0.8rem;
+            color: #888;
+        }
+
+        .category-group.active .category-icon { transform: rotate(180deg); }
+
+        .category-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.4s ease-out;
+        }
+
+        .category-group.active .category-content {
+            max-height: 3000px;
+            padding: 10px;
+        }
+
+        .items-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+        }
+
+        .asset-item {
+            aspect-ratio: 1;
+            background: #fff;
+            border: 1.5px solid var(--border-color);
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            padding: 6px 4px;
+            transition: all 0.15s;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .asset-item:active {
+            border-color: var(--primary);
+            background: #f0f4ff;
+            transform: scale(0.96);
+        }
+
+        .asset-item svg { width: 36px; height: 36px; }
+
+        .asset-item span {
+            font-size: 0.58rem;
+            text-align: center;
+            margin-top: 4px;
+            color: #202124;
+            font-weight: 700;
+            line-height: 1.2;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            width: 100%;
+            padding: 0 2px;
+        }
+
+        /* VIEWPORT */
+        #viewport {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            width: 100%;
+        }
+
+        #toolbar {
+            height: 56px;
+            background: white;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            padding: 0 10px;
+            gap: 6px;
+            z-index: 50;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            flex-shrink: 0;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+        }
+
+        .btn-tool {
+            height: 38px;
+            padding: 0 12px;
+            border-radius: 8px;
+            border: 1.5px solid var(--border-color);
+            background: white;
+            font-size: 0.72rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            cursor: pointer;
+            white-space: nowrap;
+            flex-shrink: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .btn-tool:active { opacity: 0.7; transform: scale(0.97); }
+        .btn-tool.active { background: var(--primary); color: white; border-color: var(--primary); }
+        .btn-tool.danger { color: var(--danger); border-color: #fecdd3; }
+        .btn-tool.success { background: var(--accent); color: white; border: none; }
+
+        #canvas-wrapper {
+            flex: 1;
+            overflow: hidden;
+            position: relative;
+            touch-action: none;
+        }
+
+        #canvas-area {
+            width: 2000px;
+            height: 2000px;
+            position: absolute;
+            top: 0;
+            left: 0;
+            background-color: #ffffff;
+            background-image: radial-gradient(#dcdcdc 1px, transparent 1px);
+            background-size: 25px 25px;
+            transform-origin: 0 0;
+            touch-action: none;
+        }
+
+        /* ELEMENTOS */
+        .element {
+            position: absolute;
+            cursor: move;
+            touch-action: none;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 2px;
+            z-index: 10;
+        }
+
+        .element.selected {
+            outline: 2px dashed var(--primary);
+            background: rgba(26, 115, 232, 0.04);
+            border-radius: 6px;
+        }
+
+        /* RESIZER - más grande para dedos */
+        .resizer {
+            width: 22px;
+            height: 22px;
+            background: var(--primary);
+            position: absolute;
+            right: -11px;
+            bottom: -11px;
+            cursor: nwse-resize;
+            border-radius: 50%;
+            display: none;
+            z-index: 2001;
+            border: 3px solid white;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+            touch-action: none;
+        }
+
+        .selected .resizer { display: block; }
+
+        /* CONTROLES - más grandes para dedos */
+        .controls-overlay {
+            position: absolute;
+            top: -50px;
+            background: #202124;
+            border-radius: 20px;
+            padding: 6px 12px;
+            display: none;
+            gap: 14px;
+            z-index: 2000;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.35);
+            align-items: center;
+        }
+
+        .selected .controls-overlay { display: flex; }
+
+        .ctrl-btn {
+            color: white;
+            background: none;
+            border: none;
+            font-size: 1.2rem;
+            cursor: pointer;
+            padding: 4px;
+            min-width: 36px;
+            min-height: 36px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            -webkit-tap-highlight-color: transparent;
+            border-radius: 50%;
+        }
+
+        .ctrl-btn:active { background: rgba(255,255,255,0.15); }
+
+        .text-box {
+            background: transparent;
+            border: none;
+            text-align: center;
+            font-size: 12px;
+            font-weight: 700;
+            width: 100%;
+            outline: none;
+            margin-top: 2px;
+            color: #202124;
+            height: 0;
+            opacity: 0;
+            overflow: hidden;
+            transition: all 0.2s;
+            pointer-events: none; /* FIX: no interceptar eventos cuando está oculto */
+        }
+
+        .text-box:not(:placeholder-shown),
+        .selected .text-box,
+        .text-box:focus {
+            opacity: 1;
+            height: 24px;
+            margin-top: 6px;
+            background: rgba(255,255,255,0.95);
+            border: 1.5px solid #bdc1c6;
+            border-radius: 6px;
+            padding: 0 8px;
+            pointer-events: auto; /* FIX: re-habilitar cuando visible */
+        }
+
+        .svg-icon {
+            overflow: visible;
+            pointer-events: none;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* CUADRO DE TEXTO LIBRE */
+        .text-label-wrap {
+            display: flex;
+            align-items: center;
+            width: 100%;
+            height: 100%;
+            background: rgba(255,255,248,0.95);
+            border: 2px dashed #bdc1c6;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .selected .text-label-wrap {
+            border-color: var(--primary);
+            border-style: solid;
+        }
+
+        .text-drag-handle {
+            flex-shrink: 0;
+            width: 24px;
+            text-align: center;
+            font-size: 1rem;
+            color: #aaa;
+            cursor: move;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+
+        .text-label-input {
+            flex: 1;
+            border: none;
+            background: transparent;
+            font-size: 1rem;
+            font-weight: 700;
+            color: #202124;
+            outline: none;
+            padding: 4px 8px 4px 0;
+            min-width: 0;
+            cursor: text;
+        }
+
+        .text-label-input::placeholder {
+            color: #bbb;
+            font-weight: 400;
+        }
+
+        /* TOAST DE GUARDADO */
+        #save-toast {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%) translateY(80px);
+            background: #202124;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            z-index: 9999;
+            transition: transform 0.3s ease;
+            pointer-events: none;
+            white-space: nowrap;
+        }
+
+        #save-toast.show { transform: translateX(-50%) translateY(0); }
+
+        /* MODAL */
+        #confirm-modal {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.55);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 5000;
+        }
+
+        .modal-body {
+            background: white;
+            padding: 28px;
+            border-radius: 16px;
+            text-align: center;
+            max-width: 280px;
+            width: 85%;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+
+        .modal-body p {
+            font-weight: 700;
+            margin-bottom: 20px;
+            font-size: 1rem;
+            color: #202124;
+        }
+
+        /* OVERLAY para cerrar sidebar */
+        #sidebar-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.35);
+            z-index: 1999;
+            display: none;
+        }
+
+        #sidebar.open ~ #sidebar-overlay,
+        #sidebar-overlay.active { display: block; }
+
+        /* Indicador de guardado */
+        #save-indicator {
+            font-size: 0.65rem;
+            color: var(--accent);
+            font-weight: 700;
+            white-space: nowrap;
+            opacity: 0;
+            transition: opacity 0.5s;
+        }
+
+        #save-indicator.show { opacity: 1; }
+    </style>
+</head>
+<body>
+
+<!-- SVG Defs globales -->
+<svg style="position:absolute;width:0;height:0;overflow:hidden;">
+    <defs>
+        <linearGradient id="glassReal" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" style="stop-color:#ffffff;stop-opacity:0.95"/>
+            <stop offset="45%" style="stop-color:#e1f5fe;stop-opacity:0.35"/>
+            <stop offset="100%" style="stop-color:#b3e5fc;stop-opacity:0.7"/>
+        </linearGradient>
+        <linearGradient id="porcelainReal" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" style="stop-color:#ffffff"/>
+            <stop offset="100%" style="stop-color:#eeeeee"/>
+        </linearGradient>
+        <linearGradient id="metalReal" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" style="stop-color:#757575"/>
+            <stop offset="50%" style="stop-color:#e0e0e0"/>
+            <stop offset="100%" style="stop-color:#616161"/>
+        </linearGradient>
+        <radialGradient id="specularGlow" cx="35%" cy="30%" r="50%">
+            <stop offset="0%" style="stop-color:#ffffff;stop-opacity:0.9"/>
+            <stop offset="100%" style="stop-color:#ffffff;stop-opacity:0"/>
+        </radialGradient>
+        <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" fill="#3c4043"/>
+        </marker>
+    </defs>
+</svg>
+
+<aside id="sidebar">
+    <div class="sidebar-header">
+        <h2>🧪 LabSketch Master</h2>
+        <button onclick="toggleSidebar()" id="close-sidebar">&times;</button>
+    </div>
+    <div class="category-container" id="accordion-assets"></div>
+</aside>
+
+<div id="sidebar-overlay" onclick="toggleSidebar()"></div>
+
+<main id="viewport">
+    <div id="toolbar">
+        <button class="btn-tool active" onclick="toggleSidebar()">📦 Material</button>
+        <button class="btn-tool" onclick="addText()">📝 Texto</button>
+        <button class="btn-tool" onclick="undo()">↩️</button>
+        <button class="btn-tool" onclick="resetZoom()">🔍</button>
+        <div style="flex:1;min-width:8px"></div>
+        <span id="save-indicator">✅ Guardado</span>
+        <button class="btn-tool danger" onclick="showResetConfirmation()">🗑️</button>
+        <button class="btn-tool success" id="btn-export" onclick="exportAsImage()">💾 PNG</button>
+    </div>
+    <div id="canvas-wrapper">
+        <div id="canvas-area"></div>
+    </div>
+</main>
+
+<div id="confirm-modal">
+    <div class="modal-body">
+        <p>¿Borrar todo el diagrama?</p>
+        <div style="display:flex;gap:10px;justify-content:center;">
+            <button class="btn-tool danger" onclick="resetCanvas()" style="padding:0 20px;height:44px;">Borrar</button>
+            <button class="btn-tool" onclick="hideResetConfirmation()" style="padding:0 20px;height:44px;">Cancelar</button>
+        </div>
+    </div>
+</div>
+
+<div id="save-toast">✅ Diagrama guardado</div>
+
+<script>
+    /* ===================== ASSETS ===================== */
+    const LIQUID_COLORS = [null, '#64b5f6', '#ef5350', '#ffeb3b', '#66bb6a', '#ab47bc', '#ff7043'];
+
+    const ASSETS = {
+        "1. Instrumentación": [
+            { id: 'i_bal_an', name: 'Balanza Analítica', svg: '<rect x="6" y="4" width="28" height="32" fill="none" stroke="#333" stroke-width="0.8"/><rect x="10" y="24" width="20" height="8" fill="#eee"/><rect x="4" y="32" width="32" height="5" fill="#222"/><text x="12" y="30" font-size="3" fill="#333">0.0000g</text>' },
+            { id: 'i_bal_dig', name: 'Balanza Digital', svg: '<rect x="4" y="24" width="32" height="12" rx="2" fill="#2d3436"/><rect x="6" y="8" width="28" height="16" fill="#f5f5f5" stroke="#ccc"/><text x="10" y="32" fill="lime" font-size="3">0.00g</text>' },
+            { id: 'i_bal_gr', name: 'Balanza Granat.', svg: '<path d="M5,36 h30 M20,36 v-25 M8,11 h24" stroke="#333" stroke-width="2"/><circle cx="8" cy="16" r="6" fill="#999"/><circle cx="32" cy="16" r="6" fill="#999"/>' },
+            { id: 'i_mag_stir', name: 'Agitador Magn.', svg: '<rect x="4" y="25" width="32" height="10" rx="3" fill="#37474f"/><circle cx="10" cy="30" r="3" fill="#eee"/><path d="M15,15 h10" stroke="#eee" stroke-width="2"/>' },
+            { id: 'i_timer', name: 'Cronómetro Lab.', svg: '<circle cx="20" cy="20" r="15" fill="#eee" stroke="#333"/><path d="M20,20 l0,-10 M20,20 l8,0" stroke="red" stroke-width="1.5"/><rect x="18" y="3" width="4" height="3" fill="#333"/>' },
+            { id: 'i_micro_c', name: 'Microscopio Pro', svg: '<path d="M8,36 h24 M20,36 v-8 l-10,-12" stroke="#212121" stroke-width="3"/><circle cx="16" cy="25" r="4" fill="#9e9e9e"/><rect x="10" y="10" width="5" height="10" fill="#333" transform="rotate(-30)"/>' },
+            { id: 'i_centri', name: 'Centrífuga', svg: '<circle cx="20" cy="20" r="17" fill="#eceff1" stroke="#b2bec3"/><circle cx="20" cy="20" r="5" fill="#2d3436"/><line x1="20" y1="20" x2="28" y2="12" stroke="red" stroke-width="2"/>' },
+            { id: 'i_stand', name: 'Soporte Univ.', svg: '<rect x="19" y="4" width="2.5" height="33" fill="#424242"/><rect x="8" y="37" width="24" height="3.5" fill="#212121" rx="1"/>' },
+            { id: 'i_rack_m', name: 'Gradilla Metal', svg: '<rect x="4" y="24" width="32" height="14" fill="#9e9e9e" rx="2"/><circle cx="10" cy="31" r="3" fill="#fff"/><circle cx="20" cy="31" r="3" fill="#fff"/><circle cx="30" cy="31" r="3" fill="#fff"/>' },
+            { id: 'i_tripod', name: 'Trípode', svg: '<path d="M8,38 L14,14 M32,38 L26,14 M20,14 v24" stroke="#212121" stroke-width="3"/><ellipse cx="20" cy="14" rx="7" ry="2" fill="#424242"/>' },
+            { id: 'i_mesh', name: 'Rejilla Asbesto', svg: '<rect x="6" y="15" width="28" height="10" fill="#bdbdbd" stroke="#555" stroke-dasharray="1,1"/><line x1="6" y1="20" x2="34" y2="20" stroke="#777" stroke-width="0.5"/>' },
+            { id: 'i_bunsen', name: 'Mechero Bunsen', svg: '<path d="M15,36 h10 l-2,-16 h-6 z" fill="#333"/><path d="M20,20 v-5" stroke="#555" stroke-width="3"/><path d="M20,15 q4,-8 0,-14" fill="rgba(64,196,255,0.8)" stroke="none"/>' },
+            { id: 'i_hot', name: 'Placa Calent.', svg: '<rect x="4" y="24" width="32" height="14" rx="4" fill="#263238"/><rect x="6" y="19" width="28" height="5" fill="#f5f5f5" stroke="#9e9e9e"/><circle cx="10" cy="31" r="3" fill="#ff5252"/>' },
+            { id: 'i_ph', name: 'pH-metro Dig.', svg: '<rect x="12" y="8" width="16" height="16" fill="#1976d2" rx="2"/><text x="14" y="19" font-size="4" fill="white">pH</text><line x1="20" y1="24" x2="20" y2="38" stroke="#333" stroke-width="3"/>' },
+            { id: 'i_burette_stand', name: 'Soporte Bureta', svg: '<rect x="19" y="2" width="2" height="36" fill="#424242"/><rect x="8" y="37" width="24" height="3" fill="#212121"/><rect x="14" y="10" width="12" height="2" fill="#757575"/>' },
+            { id: 'i_clamp', name: 'Pinza Nuez', svg: '<rect x="8" y="17" width="24" height="6" rx="2" fill="#757575" stroke="#424242"/><rect x="6" y="15" width="8" height="10" rx="1" fill="#424242"/>' }
+        ],
+        "2. Vidrio Profesional": [
+            { id: 'g_beaker', name: 'Beaker (Vaso)', svg: '<path class="liquid" d="M10,5 v30 q0,4 5,4 h10 q5,0 5,-4 v-30" fill="none"/><path d="M10,5 v30 q0,4 5,4 h10 q5,0 5,-4 v-30" fill="url(#glassReal)" stroke="#333" stroke-width="0.75"/><ellipse cx="20" cy="5" rx="10" ry="2" fill="none" stroke="#333" stroke-width="0.6"/>', canFill: true },
+            { id: 'g_erlen', name: 'Erlenmeyer', svg: '<path class="liquid" d="M16,5 h8 v2 l11,28 q1.5,4 -4,4 h-22 q-5.5,0 -4,-4 l11,-28 z" fill="none"/><path d="M16,5 h8 v2 l11,28 q1.5,4 -4,4 h-22 q-5.5,0 -4,-4 l11,-28 z" fill="url(#glassReal)" stroke="#333" stroke-width="1"/>', canFill: true },
+            { id: 'g_vol_flask', name: 'Matraz Aforado', svg: '<path class="liquid" d="M18,5 v12 q-10,2 -10,12 a12,12 0 1 0 24,0 q0,-10 -10,-12 v-12 z" fill="none"/><path d="M18,5 v12 q-10,2 -10,12 a12,12 0 1 0 24,0 q0,-10 -10,-12 v-12 z" fill="url(#glassReal)" stroke="#333"/><line x1="18" y1="12" x2="22" y2="12" stroke="red" stroke-width="0.5"/>', canFill: true },
+            { id: 'g_bur', name: 'Bureta Pro', svg: '<rect x="19" y="2" width="2" height="34" fill="url(#glassReal)" stroke="#333" stroke-width="0.5"/><circle cx="20" cy="32" r="3" fill="red"/><path d="M19.5,34 l1,5" stroke="#333"/>' },
+            { id: 'g_grad', name: 'Probeta Lab.', svg: '<rect class="liquid" x="17" y="3" width="6" height="33" fill="none"/><rect x="17" y="3" width="6" height="33" fill="url(#glassReal)" stroke="#333" stroke-width="0.8"/><rect x="11" y="36" width="18" height="3" fill="#444"/>', canFill: true },
+            { id: 'g_tube', name: 'Tubo de Ensaye', svg: '<path class="liquid" d="M17,5 v30 a3,3 0 0 0 6,0 v-30" fill="none"/><path d="M17,5 v30 a3,3 0 0 0 6,0 v-30" fill="url(#glassReal)" stroke="#333"/>', canFill: true },
+            { id: 'g_kita', name: 'Matraz Kitasato', svg: '<path class="liquid" d="M16,5 h8 v2 l11,28 q1.5,4 -4,4 h-22 q-5.5,0 -4,-4 l11,-28 z" fill="none"/><path d="M16,5 h8 v2 l11,28 q1.5,4 -4,4 h-22 q-5.5,0 -4,-4 l11,-28 z" fill="url(#glassReal)" stroke="#333"/><rect x="26" y="12" width="6" height="3" fill="url(#glassReal)" stroke="#333"/>', canFill: true },
+            { id: 'g_ball', name: 'Matraz Redondo', svg: '<circle class="liquid" cx="20" cy="28" r="10" fill="none"/><circle cx="20" cy="28" r="10" fill="url(#glassReal)" stroke="#333"/><rect x="17" y="5" width="6" height="14" fill="url(#glassReal)" stroke="#333"/>', canFill: true },
+            { id: 'g_cond', name: 'Condensador', svg: '<rect x="15" y="5" width="10" height="30" fill="url(#glassReal)" stroke="#333"/><path d="M20,5 v30" stroke="#555" stroke-dasharray="2,1"/>' },
+            { id: 'g_pip_v', name: 'Pipeta Volumét.', svg: '<path d="M19,2 v12 q-3,1 -3,6 q0,5 3,6 v12" fill="url(#glassReal)" stroke="#333" opacity="0.6"/>' },
+            { id: 'g_pip_g', name: 'Pipeta Grad.', svg: '<rect x="19" y="2" width="2" height="36" fill="url(#glassReal)" stroke="#333"/><path d="M19,10 h1 M19,15 h1 M19,20 h2 M19,25 h1" stroke="#444" stroke-width="0.5"/>' },
+            { id: 'g_watch', name: 'Vidrio de Reloj', svg: '<path d="M5,25 q15,8 30,0" fill="url(#glassReal)" stroke="#333" opacity="0.5"/>' },
+            { id: 'g_funnel', name: 'Embudo Vidrio', svg: '<path d="M5,5 l13,15 v18 h4 v-18 l13,-15 z" fill="url(#glassReal)" stroke="#333" stroke-width="1"/>' },
+            { id: 'g_schlenk', name: 'Matraz Schlenk', svg: '<circle cx="20" cy="28" r="10" fill="url(#glassReal)" stroke="#333"/><rect x="17" y="5" width="6" height="13" fill="url(#glassReal)" stroke="#333"/><path d="M22,12 h6 v-5" stroke="#333" fill="none"/>' }
+        ],
+        "3. Microbiología": [
+            { id: 'm_petri_c', name: 'Caja Petri Cult.', svg: '<ellipse cx="20" cy="32" rx="18" ry="5" fill="#ffeaa7" stroke="#444"/><circle cx="15" cy="32" r="2.5" fill="#d63031" opacity="0.7"/><circle cx="25" cy="31" r="2" fill="#00b894" opacity="0.7"/>' },
+            { id: 'm_petri_v', name: 'Caja Petri Vacía', svg: '<ellipse cx="20" cy="32" rx="18" ry="5" fill="none" stroke="#444" stroke-width="0.8"/><ellipse cx="20" cy="30" rx="18" ry="5" fill="url(#glassReal)" stroke="#444" stroke-width="0.5"/>' },
+            { id: 'm_microp', name: 'Micropipeta', svg: '<path d="M18,5 h4 v10 l3,5 v18 h-10 v-18 l3,-5 z" fill="#2d3436"/><rect x="19" y="32" width="2" height="6" fill="#0984e3"/>' },
+            { id: 'm_past_p', name: 'Pipeta Pasteur', svg: '<path d="M20,38 l-1,-20 v-10 q0,-3 2,-3 q2,0 2,3 v10 l-1,20" fill="url(#glassReal)" stroke="#333"/><circle cx="21" cy="6" r="3.5" fill="#d63031"/>' },
+            { id: 'm_asa', name: 'Asa de Siembra', svg: '<line x1="20" y1="38" x2="20" y2="10" stroke="#444" stroke-width="1.5"/><circle cx="20" cy="7" r="3.5" stroke="#444" fill="none"/>' },
+            { id: 'm_autoc', name: 'Autoclave', svg: '<rect x="8" y="10" width="24" height="25" rx="12" fill="#95a5a6" stroke="#333"/><circle cx="20" cy="22" r="4" fill="#2d3436"/>' },
+            { id: 'm_vortex', name: 'Vórtex Mixer', svg: '<rect x="10" y="24" width="20" height="12" rx="4" fill="#2c3e50"/><path d="M15,24 q5,-15 10,0" stroke="#333" stroke-width="3" fill="#444"/>' },
+            { id: 'm_incub', name: 'Incubadora', svg: '<rect x="4" y="4" width="32" height="32" rx="2" fill="#bdc3c7" stroke="#333"/><rect x="10" y="10" width="20" height="16" fill="#fff" stroke="#95a5a6"/><text x="11" y="31" fill="#00cc00" font-size="4">37°C</text>' },
+            { id: 'm_dna', name: 'Hélice ADN', svg: '<path d="M12,4 c10,16 -10,20 0,32" stroke="#1976d2" stroke-width="4" fill="none"/><path d="M28,4 c-10,16 10,20 0,32" stroke="#d32f2f" stroke-width="4" fill="none"/><line x1="14" y1="12" x2="26" y2="16" stroke="#555" stroke-width="1.5"/><line x1="10" y1="22" x2="30" y2="22" stroke="#555" stroke-width="1.5"/>' },
+            { id: 'm_slide', name: 'Portaobjetos', svg: '<rect x="5" y="18" width="30" height="10" fill="#fff" stroke="#ccc" opacity="0.4"/><rect x="15" y="22" width="10" height="4" fill="#eee" stroke="#999"/>' }
+        ],
+        "4. Porcelana": [
+            { id: 'p_crisol', name: 'Crisol c/ Tapa', svg: '<path d="M12,12 L28,12 L26,34 Q20,38 14,34 Z" fill="url(#porcelainReal)" stroke="#ccc"/><ellipse cx="20" cy="11" rx="9" ry="2.5" fill="#fff" stroke="#ccc"/>' },
+            { id: 'p_mortero', name: 'Mortero Pro', svg: '<path d="M8,15 Q20,40 32,15 H35 V12 H5 V15 Z" fill="url(#porcelainReal)" stroke="#ccc"/><path d="M25,10 l5,-8" stroke="#999" stroke-width="4" stroke-linecap="round"/>' },
+            { id: 'p_cap', name: 'Cápsula Evap.', svg: '<path d="M6,15 Q20,42 34,15 Z" fill="url(#porcelainReal)" stroke="#ccc"/><ellipse cx="20" cy="15" rx="14" ry="4" fill="#fff" stroke="#ccc"/>' },
+            { id: 'p_buch', name: 'Embudo Büchner', svg: '<path d="M8,5 h24 v10 l-10,4 v15 h-4 v-15 l-10,-4 z" fill="url(#porcelainReal)" stroke="#ccc"/><circle cx="15" cy="10" r="0.5" fill="#999"/><circle cx="20" cy="10" r="0.5" fill="#999"/>' },
+            { id: 'p_tri', name: 'Triángulo Porc.', svg: '<path d="M20,10 L32,32 L8,32 Z" fill="none" stroke="#666" stroke-width="4"/>' },
+            { id: 'p_espatula', name: 'Espátula', svg: '<path d="M5,35 h25 l5,-3 l-5,-3 h-25 z" fill="url(#porcelainReal)" stroke="#ccc"/>' },
+            { id: 'p_spot_p', name: 'Placa Tinciones', svg: '<rect x="5" y="10" width="30" height="22" rx="2" fill="url(#porcelainReal)" stroke="#ccc"/><circle cx="12" cy="16" r="3" fill="#fff" stroke="#ccc"/><circle cx="20" cy="16" r="3" fill="#fff" stroke="#ccc"/><circle cx="28" cy="16" r="3" fill="#fff" stroke="#ccc"/>' }
+        ],
+        "5. Física & Óptica": [
+            { id: 'f_prism', name: 'Prisma Óptico', svg: '<path d="M20,5 L35,30 H5 Z" fill="url(#glassReal)" stroke="#333" stroke-width="0.8"/>' },
+            { id: 'f_magnet_u', name: 'Imán en U', svg: '<path d="M10,10 v15 a10,10 0 0 0 20,0 v-15 h-6 v15 a4,4 0 0 1 -8,0 v-15 z" fill="#d32f2f" stroke="#000"/><rect x="24" y="10" width="6" height="6" fill="#1976d2"/>' },
+            { id: 'f_magnet_bar', name: 'Imán Barra', svg: '<rect x="5" y="15" width="15" height="10" fill="#d32f2f"/><rect x="20" y="15" width="15" height="10" fill="#1976d2"/><text x="8" y="23" fill="white" font-size="6">N</text><text x="23" y="23" fill="white" font-size="6">S</text>' },
+            { id: 'f_pila', name: 'Pila 9V', svg: '<rect x="12" y="10" width="16" height="25" rx="2" fill="#333"/><text x="14" y="26" fill="gold" font-size="9" font-weight="bold">9V</text>' },
+            { id: 'f_laser', name: 'Láser Pro', svg: '<rect x="10" y="18" width="20" height="6" rx="1" fill="#222"/><circle cx="32" cy="21" r="1.5" fill="red"/><line x1="33" y1="21" x2="40" y2="21" stroke="red" stroke-width="0.7" stroke-dasharray="1,1"/>' },
+            { id: 'f_pull', name: 'Polea Simple', svg: '<circle cx="20" cy="20" r="12" fill="url(#metalReal)" stroke="#333"/><circle cx="20" cy="20" r="3" fill="#333"/>' },
+            { id: 'f_multi', name: 'Multímetro', svg: '<rect x="8" y="10" width="24" height="25" rx="3" fill="#ffeb3b" stroke="#000"/><rect x="12" y="14" width="16" height="8" fill="#000"/><text x="13" y="21" fill="lime" font-size="4">12.5V</text>' },
+            { id: 'f_lens_c', name: 'Lente Convexo', svg: '<path d="M20,5 q8,15 0,30 q-8,-15 0,-30" fill="url(#glassReal)" stroke="#333"/>' }
+        ],
+        "6. Reactivos & Sol.": [
+            { id: 's_feno', name: 'Fenolftaleína', svg: '<path d="M14,15 h12 v22 h-12 z" fill="#fff" stroke="#333"/><rect x="14" y="22" width="12" height="8" fill="#ff79c6" opacity="0.8"/><text x="15" y="28" font-size="3" font-weight="bold">FENOL.</text>' },
+            { id: 's_amber', name: 'Frasco Ámbar', svg: '<path d="M12,14 h16 v22 h-16 z" fill="#643" opacity="0.9" stroke="#000"/><rect x="16" y="5" width="8" height="9" fill="#222"/>' },
+            { id: 's_wash', name: 'Piseta H₂O', svg: '<path d="M15,15 h10 v22 h-10 z" fill="#fff" stroke="#333"/><path d="M20,15 v-8 q0,-2 2,-2 h6" fill="none" stroke="#555" stroke-width="2.5"/>' },
+            { id: 's_flam', name: 'Pict. Inflamable', svg: '<rect x="10" y="10" width="20" height="20" transform="rotate(45, 20, 20)" fill="orange" stroke="#000"/><path d="M20,15 q5,5 0,10" fill="red" stroke="none"/><text x="16" y="23" font-size="6">🔥</text>' },
+            { id: 's_haz', name: 'Pictograma ⚠️', svg: '<path d="M20,5 L38,35 H2 Z" fill="#ffeb3b" stroke="#000" stroke-width="2"/><text x="18" y="31" font-weight="900" font-size="16">!</text>' },
+            { id: 's_torn', name: 'Papel pH', svg: '<rect x="10" y="15" width="20" height="20" fill="#fff" stroke="#ccc"/><rect x="10" y="15" width="5" height="20" fill="#d32f2f" opacity="0.6"/><rect x="15" y="15" width="5" height="20" fill="#ff9800" opacity="0.6"/>' }
+        ],
+        "7. Flujo & Conexiones": [
+            { id: 'fl_next', name: 'Flecha Proceso', svg: '<path d="M5,20 h25 l-6,-6 m6,6 l-6,6" fill="none" stroke="#2c3e50" stroke-width="4" stroke-linecap="round"/>' },
+            { id: 'fl_hose', name: 'Manguera', svg: '<path d="M5,20 q15,-15 30,0" fill="none" stroke="#e67e22" stroke-width="6" opacity="0.6"/>' },
+            { id: 'fl_bi_plug', name: 'Tapón Bihora.', svg: '<path d="M15,15 L25,15 L23,25 L17,25 Z" fill="#424242"/><circle cx="18" cy="20" r="1.5" fill="#fff"/><circle cx="22" cy="20" r="1.5" fill="#fff"/>' },
+            { id: 'fl_plug', name: 'Tapón Simple', svg: '<path d="M15,12 L25,12 L23,28 L17,28 Z" fill="#424242"/>' },
+            { id: 'fl_keck', name: 'Clip de Unión', svg: '<path d="M10,15 h20 v3 h-20 z" fill="#1a73e8" opacity="0.7"/><path d="M15,15 v-5 h10 v5" fill="none" stroke="#1a73e8"/>' },
+            { id: 'fl_tube_conn', name: 'Conector Tubo', svg: '<rect x="5" y="17" width="30" height="6" rx="3" fill="#888" stroke="#555"/><circle cx="5" cy="20" r="4" fill="#555"/><circle cx="35" cy="20" r="4" fill="#555"/>' },
+            { id: 'fl_valve', name: 'Válvula', svg: '<circle cx="20" cy="20" r="8" fill="none" stroke="#e74c3c" stroke-width="3"/><path d="M12,20 h-7 M28,20 h7" stroke="#e74c3c" stroke-width="3"/><line x1="20" y1="12" x2="20" y2="28" stroke="#e74c3c" stroke-width="2"/>' }
+        ]
+    };
+
+    /* ===================== ESTADO ===================== */
+    const STORAGE_KEY = 'labsketch_diagram_v2';
+
+    let state = {
+        currentTool: 'move',
+        selectedElement: null,
+        history: [],
+        zCounter: 100,
+        clipboard: null,
+        // Pan & Zoom
+        scale: 1,
+        panX: 0,
+        panY: 0,
+        isPanning: false,
+        lastPanPos: null,
+        pinchStartDist: null,
+        pinchStartScale: null
+    };
+
+    const canvas = document.getElementById('canvas-area');
+    const wrapper = document.getElementById('canvas-wrapper');
+
+    /* ===================== INIT ===================== */
+    window.onload = () => {
+        renderAccordion();
+        setupCanvasEvents();
+        setupGlobalShortcuts();
+        loadFromStorage(); // AUTO-CARGA
+        updateTransform();
+    };
+
+    /* ===================== AUTO-GUARDADO ===================== */
+    function saveToStorage() {
+        try {
+            const elements = [];
+            canvas.querySelectorAll('.element').forEach(el => {
+                // Soportar ambos tipos de input: nota de lab y texto libre
+                const inputEl = el.querySelector('input.text-label-input') || el.querySelector('input.text-box');
+                elements.push({
+                    type: el.dataset.type,
+                    category: el.dataset.category,
+                    left: el.style.left,
+                    top: el.style.top,
+                    width: el.style.width,
+                    height: el.style.height,
+                    rotate: el.dataset.rotate || 0,
+                    liquidIndex: el.dataset.liquidIndex || 0,
+                    note: inputEl ? inputEl.value : '',
+                    zIndex: el.style.zIndex
+                });
+            });
+            const data = JSON.stringify({ elements, zCounter: state.zCounter });
+            localStorage.setItem(STORAGE_KEY, data);
+            showSaveIndicator();
+        } catch(e) {
+            console.warn('Error al guardar:', e);
+        }
+    }
+
+    function loadFromStorage() {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (!raw) { saveHistory(); return; }
+            const data = JSON.parse(raw);
+            if (data.zCounter) state.zCounter = data.zCounter;
+            if (data.elements && data.elements.length > 0) {
+                data.elements.forEach(el => {
+                    restoreElement(el);
+                });
+            }
+            saveHistory();
+        } catch(e) {
+            console.warn('Error al cargar:', e);
+            saveHistory();
+        }
+    }
+
+    function restoreElement(data) {
+        // Caso especial: texto libre
+        if (data.type === 'text_label') {
+            const el = document.createElement('div');
+            el.className = 'element';
+            el.style.left = data.left;
+            el.style.top = data.top;
+            el.style.width = data.width || '200px';
+            el.style.height = data.height || '50px';
+            el.style.zIndex = data.zIndex || (++state.zCounter);
+            el.dataset.type = 'text_label';
+            el.dataset.category = 'texto';
+            el.dataset.rotate = data.rotate || 0;
+            el.dataset.liquidIndex = '0';
+
+            el.innerHTML = `
+                <div class="controls-overlay">
+                    <button class="ctrl-btn" ontouchstart="copyElement(event)" onclick="copyElement(event)">📋</button>
+                    <button class="ctrl-btn" ontouchstart="deleteSelected(event)" onclick="deleteSelected(event)">🗑️</button>
+                </div>
+                <div class="resizer"></div>
+                <div class="text-label-wrap">
+                    <span class="text-drag-handle">⠿</span>
+                    <input type="text" class="text-label-input" placeholder="Escribe aquí..." value="${data.note || ''}" onclick="event.stopPropagation(); selectElement(this.closest('.element'));">
+                </div>
+            `;
+            el.onmousedown = (e) => {
+                if (e.target.tagName === 'INPUT' || e.target.tagName === 'BUTTON') return;
+                startDragDirect(e, el);
+            };
+            el.ontouchstart = (e) => {
+                if (e.target.tagName === 'INPUT' || e.target.tagName === 'BUTTON') { selectElement(el); return; }
+                startDragDirect(e, el);
+            };
+            el.querySelector('.resizer').ontouchstart = (e) => initResizeTouch(e, el);
+            el.querySelector('.resizer').onmousedown = (e) => initResize(e, el);
+            canvas.appendChild(el);
+            return;
+        }
+
+        // Elemento de laboratorio normal
+        let baseAsset = null;
+        for (const [cat, items] of Object.entries(ASSETS)) {
+            const found = items.find(i => i.id === data.type);
+            if (found) { baseAsset = found; break; }
+        }
+        if (!baseAsset) return;
+
+        const el = document.createElement('div');
+        el.className = 'element';
+        el.style.left = data.left;
+        el.style.top = data.top;
+        el.style.width = data.width || '80px';
+        el.style.height = data.height || '80px';
+        el.style.zIndex = data.zIndex || (++state.zCounter);
+        el.dataset.rotate = data.rotate || 0;
+        el.dataset.liquidIndex = data.liquidIndex || 0;
+        el.dataset.type = data.type;
+        el.dataset.category = data.category;
+
+        const fillBtn = baseAsset.canFill
+            ? `<button class="ctrl-btn" title="Contenido" ontouchstart="fillLiquid(event)" onclick="fillLiquid(event)">💧</button>`
+            : '';
+
+        el.innerHTML = `
+            <div class="controls-overlay">
+                <button class="ctrl-btn" ontouchstart="manipulate('rotate',event)" onclick="manipulate('rotate',event)">🔄</button>
+                <button class="ctrl-btn" ontouchstart="copyElement(event)" onclick="copyElement(event)">📋</button>
+                ${fillBtn}
+                <button class="ctrl-btn" ontouchstart="deleteSelected(event)" onclick="deleteSelected(event)">🗑️</button>
+            </div>
+            <div class="resizer"></div>
+            <svg viewBox="0 0 40 40" class="svg-icon" style="transform:rotate(${data.rotate}deg)">${baseAsset.svg}</svg>
+            <input type="text" class="text-box" placeholder="Nota..." value="${data.note || ''}" onclick="event.stopPropagation()">
+        `;
+
+        el.onmousedown = (e) => startDrag(e, el);
+        el.ontouchstart = (e) => startDrag(e, el);
+        el.querySelector('.resizer').ontouchstart = (e) => initResizeTouch(e, el);
+        el.querySelector('.resizer').onmousedown = (e) => initResize(e, el);
+        canvas.appendChild(el);
+
+        if (data.liquidIndex > 0) applyLiquid(el, parseInt(data.liquidIndex));
+    }
+
+    let saveTimer = null;
+    function scheduleSave() {
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(() => saveToStorage(), 600);
+    }
+
+    function showSaveIndicator() {
+        const ind = document.getElementById('save-indicator');
+        ind.classList.add('show');
+        setTimeout(() => ind.classList.remove('show'), 2000);
+    }
+
+    /* ===================== ACORDEÓN ===================== */
+    function renderAccordion() {
+        const container = document.getElementById('accordion-assets');
+        container.innerHTML = '';
+        for (const [cat, items] of Object.entries(ASSETS)) {
+            const group = document.createElement('div');
+            group.className = 'category-group';
+            group.innerHTML = `
+                <div class="category-header" onclick="toggleCategory(this)">
+                    <span class="category-title">${cat}</span>
+                    <span class="category-icon">▼</span>
+                </div>
+                <div class="category-content">
+                    <div class="items-grid">
+                        ${items.map(item => `
+                            <div class="asset-item" onclick="addElement('${cat}','${item.id}')">
+                                <svg viewBox="0 0 40 40">${item.svg}</svg>
+                                <span>${item.name}</span>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+            container.appendChild(group);
+        }
+    }
+
+    function toggleCategory(header) {
+        const group = header.parentElement;
+        const wasActive = group.classList.contains('active');
+        document.querySelectorAll('.category-group').forEach(g => g.classList.remove('active'));
+        if (!wasActive) group.classList.add('active');
+    }
+
+    /* ===================== AGREGAR ELEMENTO ===================== */
+    function addElement(cat, itemId, initialData = null) {
+        deselectAll();
+        let baseAsset = null;
+        const searchId = initialData ? initialData.id : itemId;
+        // Buscar en todas las cats por si acaso
+        for (const [c, items] of Object.entries(ASSETS)) {
+            const found = items.find(i => i.id === searchId);
+            if (found) { baseAsset = found; if (!cat) cat = c; break; }
+        }
+        if (!baseAsset) return;
+
+        const wrapRect = wrapper.getBoundingClientRect();
+        let startX, startY;
+        if (initialData && initialData.x !== undefined) {
+            startX = initialData.x + 30;
+            startY = initialData.y + 30;
+        } else {
+            // Centrar en la vista actual (considerando pan/zoom)
+            startX = (wrapRect.width / 2 - state.panX) / state.scale - 40;
+            startY = (wrapRect.height / 2 - state.panY) / state.scale - 40;
+            startX += (Math.random() - 0.5) * 60;
+            startY += (Math.random() - 0.5) * 60;
+        }
+
+        const el = document.createElement('div');
+        el.className = 'element';
+        el.style.left = startX + 'px';
+        el.style.top = startY + 'px';
+        el.style.width = initialData?.w || '80px';
+        el.style.height = initialData?.h || '80px';
+        el.style.zIndex = ++state.zCounter;
+        el.dataset.rotate = initialData?.rotate || 0;
+        el.dataset.liquidIndex = initialData?.liquidIndex || 0;
+        el.dataset.type = baseAsset.id;
+        el.dataset.category = cat;
+
+        const fillBtn = baseAsset.canFill
+            ? `<button class="ctrl-btn" ontouchstart="fillLiquid(event)" onclick="fillLiquid(event)">💧</button>`
+            : '';
+
+        el.innerHTML = `
+            <div class="controls-overlay">
+                <button class="ctrl-btn" ontouchstart="manipulate('rotate',event)" onclick="manipulate('rotate',event)">🔄</button>
+                <button class="ctrl-btn" ontouchstart="copyElement(event)" onclick="copyElement(event)">📋</button>
+                ${fillBtn}
+                <button class="ctrl-btn" ontouchstart="deleteSelected(event)" onclick="deleteSelected(event)">🗑️</button>
+            </div>
+            <div class="resizer"></div>
+            <svg viewBox="0 0 40 40" class="svg-icon" style="transform:rotate(${el.dataset.rotate}deg)">${baseAsset.svg}</svg>
+            <input type="text" class="text-box" placeholder="Nota..." value="${initialData?.note || ''}" onclick="event.stopPropagation()">
+        `;
+
+        el.onmousedown = (e) => startDrag(e, el);
+        el.ontouchstart = (e) => startDrag(e, el);
+        el.querySelector('.resizer').ontouchstart = (e) => initResizeTouch(e, el);
+        el.querySelector('.resizer').onmousedown = (e) => initResize(e, el);
+
+        canvas.appendChild(el);
+        selectElement(el);
+        if (initialData && initialData.liquidIndex > 0) applyLiquid(el, initialData.liquidIndex);
+
+        saveHistory();
+        scheduleSave(); // AUTO-GUARDADO
+        closeSidebar(); // Solo cerrar, nunca abrir
+    }
+
+    /* ===================== DRAG (MOVER) ===================== */
+    function startDrag(e, el) {
+        // Permitir que los botones funcionen normalmente
+        if (e.target.classList.contains('resizer')) return;
+        if (e.target.tagName === 'BUTTON') return;
+        // Si el click viene de un input que NO es el text-box de nota (es decir, es el input del texto libre),
+        // y el elemento es un text_label, solo seleccionar sin arrastrar
+        if (e.target.tagName === 'INPUT' && el.dataset.type !== 'text_label') return;
+        // Para text_label: el drag se activa solo si el input NO tiene foco activo
+        if (e.target.tagName === 'INPUT' && el.dataset.type === 'text_label') {
+            selectElement(el);
+            return; // No iniciar drag desde el input — usar el borde del elemento
+        }
+
+        e.stopPropagation();
+        selectElement(el);
+
+        const pos = getCanvasPos(e);
+        let offsetX = pos.x - parseFloat(el.style.left);
+        let offsetY = pos.y - parseFloat(el.style.top);
+        let moved = false;
+
+        const move = (me) => {
+            if (me.touches && me.touches.length > 1) return;
+            me.preventDefault && me.preventDefault();
+            const p = getCanvasPos(me);
+            const dx = p.x - offsetX;
+            const dy = p.y - offsetY;
+            // Solo mover si se desplazó más de 4px (evitar drag accidental al tocar)
+            if (!moved && Math.abs(dx - parseFloat(el.style.left)) < 4 && Math.abs(dy - parseFloat(el.style.top)) < 4) return;
+            moved = true;
+            el.style.left = dx + 'px';
+            el.style.top = dy + 'px';
+        };
+        const end = () => {
+            window.removeEventListener('mousemove', move);
+            window.removeEventListener('mouseup', end);
+            window.removeEventListener('touchmove', move);
+            window.removeEventListener('touchend', end);
+            if (moved) { saveHistory(); scheduleSave(); }
+        };
+        window.addEventListener('mousemove', move, { passive: false });
+        window.addEventListener('mouseup', end);
+        window.addEventListener('touchmove', move, { passive: false });
+        window.addEventListener('touchend', end);
+    }
+
+    /* ===================== RESIZE MOUSE ===================== */
+    function initResize(e, el) {
+        e.stopPropagation(); e.preventDefault();
+        const startX = e.clientX, startY = e.clientY;
+        const startW = parseInt(el.style.width), startH = parseInt(el.style.height);
+        const doResize = (me) => {
+            el.style.width = Math.max(40, startW + (me.clientX - startX) / state.scale) + 'px';
+            el.style.height = Math.max(40, startH + (me.clientY - startY) / state.scale) + 'px';
+        };
+        const stopResize = () => {
+            window.removeEventListener('mousemove', doResize);
+            window.removeEventListener('mouseup', stopResize);
+            saveHistory(); scheduleSave();
+        };
+        window.addEventListener('mousemove', doResize);
+        window.addEventListener('mouseup', stopResize);
+    }
+
+    /* ===================== RESIZE TOUCH ===================== */
+    function initResizeTouch(e, el) {
+        e.stopPropagation(); e.preventDefault();
+        const touch = e.touches[0];
+        const startX = touch.clientX, startY = touch.clientY;
+        const startW = parseInt(el.style.width), startH = parseInt(el.style.height);
+        const doResize = (me) => {
+            me.preventDefault();
+            const t = me.touches[0];
+            el.style.width = Math.max(40, startW + (t.clientX - startX) / state.scale) + 'px';
+            el.style.height = Math.max(40, startH + (t.clientY - startY) / state.scale) + 'px';
+        };
+        const stopResize = () => {
+            window.removeEventListener('touchmove', doResize);
+            window.removeEventListener('touchend', stopResize);
+            saveHistory(); scheduleSave();
+        };
+        window.addEventListener('touchmove', doResize, { passive: false });
+        window.addEventListener('touchend', stopResize);
+    }
+
+    /* ===================== PAN & ZOOM ===================== */
+    function setupCanvasEvents() {
+        // Click en canvas vacío => deseleccionar
+        wrapper.addEventListener('mousedown', (e) => {
+            if (e.target === wrapper || e.target === canvas) {
+                deselectAll();
+                startPan(e);
+            }
+        });
+
+        // Touch: pan con 1 dedo en canvas vacío, pinch-zoom con 2
+        wrapper.addEventListener('touchstart', (e) => {
+            if (e.target === wrapper || e.target === canvas) {
+                if (e.touches.length === 1) {
+                    deselectAll();
+                    startPanTouch(e);
+                } else if (e.touches.length === 2) {
+                    startPinch(e);
+                }
+            } else if (e.touches.length === 2) {
+                startPinch(e);
+            }
+        }, { passive: false });
+
+        // Wheel zoom (desktop)
+        wrapper.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            const delta = e.deltaY > 0 ? 0.9 : 1.1;
+            const rect = wrapper.getBoundingClientRect();
+            zoomAt(e.clientX - rect.left, e.clientY - rect.top, delta);
+        }, { passive: false });
+    }
+
+    function startPan(e) {
+        state.isPanning = true;
+        state.lastPanPos = { x: e.clientX, y: e.clientY };
+        const move = (me) => {
+            if (!state.isPanning) return;
+            state.panX += me.clientX - state.lastPanPos.x;
+            state.panY += me.clientY - state.lastPanPos.y;
+            state.lastPanPos = { x: me.clientX, y: me.clientY };
+            updateTransform();
+        };
+        const end = () => {
+            state.isPanning = false;
+            window.removeEventListener('mousemove', move);
+            window.removeEventListener('mouseup', end);
+        };
+        window.addEventListener('mousemove', move);
+        window.addEventListener('mouseup', end);
+    }
+
+    function startPanTouch(e) {
+        const touch = e.touches[0];
+        state.lastPanPos = { x: touch.clientX, y: touch.clientY };
+        const move = (me) => {
+            if (me.touches.length !== 1) return;
+            const t = me.touches[0];
+            state.panX += t.clientX - state.lastPanPos.x;
+            state.panY += t.clientY - state.lastPanPos.y;
+            state.lastPanPos = { x: t.clientX, y: t.clientY };
+            updateTransform();
+        };
+        const end = () => {
+            wrapper.removeEventListener('touchmove', move);
+            wrapper.removeEventListener('touchend', end);
+        };
+        wrapper.addEventListener('touchmove', move, { passive: false });
+        wrapper.addEventListener('touchend', end);
+    }
+
+    function startPinch(e) {
+        e.preventDefault();
+        const t1 = e.touches[0], t2 = e.touches[1];
+        state.pinchStartDist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+        state.pinchStartScale = state.scale;
+
+        const midX = (t1.clientX + t2.clientX) / 2;
+        const midY = (t1.clientY + t2.clientY) / 2;
+        const rect = wrapper.getBoundingClientRect();
+        const pivotX = midX - rect.left;
+        const pivotY = midY - rect.top;
+
+        const move = (me) => {
+            if (me.touches.length < 2) return;
+            me.preventDefault();
+            const ta = me.touches[0], tb = me.touches[1];
+            const dist = Math.hypot(tb.clientX - ta.clientX, tb.clientY - ta.clientY);
+            const ratio = dist / state.pinchStartDist;
+            const newScale = Math.max(0.3, Math.min(4, state.pinchStartScale * ratio));
+            zoomAt(pivotX, pivotY, newScale / state.scale);
+        };
+        const end = () => {
+            wrapper.removeEventListener('touchmove', move);
+            wrapper.removeEventListener('touchend', end);
+        };
+        wrapper.addEventListener('touchmove', move, { passive: false });
+        wrapper.addEventListener('touchend', end);
+    }
+
+    function zoomAt(cx, cy, factor) {
+        const newScale = Math.max(0.3, Math.min(4, state.scale * factor));
+        // Ajustar pan para que el punto cx,cy sea el pivote
+        state.panX = cx - (cx - state.panX) * (newScale / state.scale);
+        state.panY = cy - (cy - state.panY) * (newScale / state.scale);
+        state.scale = newScale;
+        updateTransform();
+    }
+
+    function updateTransform() {
+        canvas.style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${state.scale})`;
+    }
+
+    function resetZoom() {
+        state.scale = 1; state.panX = 0; state.panY = 0;
+        updateTransform();
+    }
+
+    /* ===================== POSICIÓN CANVAS ===================== */
+    function getCanvasPos(e) {
+        const rect = wrapper.getBoundingClientRect();
+        const cx = e.touches ? e.touches[0].clientX : e.clientX;
+        const cy = e.touches ? e.touches[0].clientY : e.clientY;
+        // Convertir coordenadas de pantalla a coordenadas del canvas (considerando pan/zoom)
+        return {
+            x: (cx - rect.left - state.panX) / state.scale,
+            y: (cy - rect.top - state.panY) / state.scale
+        };
+    }
+
+    /* ===================== ACCIONES DE ELEMENTO ===================== */
+    function copyElement(e) {
+        if (e) e.stopPropagation();
+        const el = state.selectedElement; if (!el) return;
+        const textBox = el.querySelector('.text-box');
+        state.clipboard = {
+            id: el.dataset.type,
+            cat: el.dataset.category,
+            w: el.style.width, h: el.style.height,
+            rotate: parseInt(el.dataset.rotate) || 0,
+            liquidIndex: parseInt(el.dataset.liquidIndex) || 0,
+            note: textBox ? textBox.value : '',
+            x: parseInt(el.style.left), y: parseInt(el.style.top)
+        };
+    }
+
+    function pasteElement() {
+        if (!state.clipboard) return;
+        addElement(state.clipboard.cat, state.clipboard.id, state.clipboard);
+        state.clipboard.x += 30; state.clipboard.y += 30;
+    }
+
+    function fillLiquid(e) {
+        e.stopPropagation();
+        const el = state.selectedElement; if (!el) return;
+        let idx = (parseInt(el.dataset.liquidIndex) + 1) % LIQUID_COLORS.length;
+        el.dataset.liquidIndex = idx;
+        applyLiquid(el, idx);
+        saveHistory(); scheduleSave();
+    }
+
+    function applyLiquid(el, idx) {
+        const lp = el.querySelector('.liquid');
+        if (lp) {
+            lp.setAttribute('fill', LIQUID_COLORS[idx] || 'none');
+            lp.setAttribute('opacity', LIQUID_COLORS[idx] ? '0.6' : '1');
+        }
+    }
+
+    function manipulate(action, e) {
+        e.stopPropagation();
+        const el = state.selectedElement; if (!el) return;
+        let rot = parseInt(el.dataset.rotate) || 0;
+        if (action === 'rotate') rot = (rot + 45) % 360;
+        el.dataset.rotate = rot;
+        const svgEl = el.querySelector('svg');
+        if (svgEl) svgEl.style.transform = `rotate(${rot}deg)`;
+        saveHistory(); scheduleSave();
+    }
+
+    function deleteSelected(e) {
+        if (e) e.stopPropagation();
+        const el = state.selectedElement;
+        if (el) { el.remove(); state.selectedElement = null; saveHistory(); scheduleSave(); }
+    }
+
+    function selectElement(el) {
+        deselectAll();
+        state.selectedElement = el;
+        el.classList.add('selected');
+        el.style.zIndex = ++state.zCounter;
+    }
+
+    function deselectAll() {
+        document.querySelectorAll('.element').forEach(el => el.classList.remove('selected'));
+        state.selectedElement = null;
+    }
+
+    function addText() {
+        const el = document.createElement('div');
+        el.className = 'element';
+        const wrapRect = wrapper.getBoundingClientRect();
+        const cx = (wrapRect.width / 2 - state.panX) / state.scale - 100;
+        const cy = (wrapRect.height / 2 - state.panY) / state.scale - 25;
+        el.style.left = cx + 'px';
+        el.style.top = cy + 'px';
+        el.style.width = '200px';
+        el.style.height = '50px';
+        el.style.zIndex = ++state.zCounter;
+        el.dataset.type = 'text_label';
+        el.dataset.category = 'texto';
+        el.dataset.rotate = '0';
+        el.dataset.liquidIndex = '0';
+
+        el.innerHTML = `
+            <div class="controls-overlay">
+                <button class="ctrl-btn" ontouchstart="copyElement(event)" onclick="copyElement(event)">📋</button>
+                <button class="ctrl-btn" ontouchstart="deleteSelected(event)" onclick="deleteSelected(event)">🗑️</button>
+            </div>
+            <div class="resizer"></div>
+            <div class="text-label-wrap">
+                <span class="text-drag-handle">⠿</span>
+                <input type="text" class="text-label-input" placeholder="Escribe aquí..." onclick="event.stopPropagation(); selectElement(this.closest('.element'));">
+            </div>
+        `;
+
+        // El drag se inicia desde el handle o el borde del div (no desde el input)
+        el.onmousedown = (e) => {
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'BUTTON') return;
+            startDragDirect(e, el);
+        };
+        el.ontouchstart = (e) => {
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'BUTTON') {
+                selectElement(el);
+                return;
+            }
+            startDragDirect(e, el);
+        };
+
+        el.querySelector('.resizer').ontouchstart = (e) => initResizeTouch(e, el);
+        el.querySelector('.resizer').onmousedown = (e) => initResize(e, el);
+
+        canvas.appendChild(el);
+        selectElement(el);
+        // Auto-focus en el input
+        setTimeout(() => el.querySelector('.text-label-input')?.focus(), 100);
+        saveHistory(); scheduleSave();
+    }
+
+    // Drag directo sin verificación de INPUT (para text_label y casos especiales)
+    function startDragDirect(e, el) {
+        e.stopPropagation();
+        selectElement(el);
+        const pos = getCanvasPos(e);
+        let offsetX = pos.x - parseFloat(el.style.left);
+        let offsetY = pos.y - parseFloat(el.style.top);
+        let moved = false;
+
+        const move = (me) => {
+            if (me.touches && me.touches.length > 1) return;
+            me.preventDefault && me.preventDefault();
+            const p = getCanvasPos(me);
+            moved = true;
+            el.style.left = (p.x - offsetX) + 'px';
+            el.style.top = (p.y - offsetY) + 'px';
+        };
+        const end = () => {
+            window.removeEventListener('mousemove', move);
+            window.removeEventListener('mouseup', end);
+            window.removeEventListener('touchmove', move);
+            window.removeEventListener('touchend', end);
+            if (moved) { saveHistory(); scheduleSave(); }
+        };
+        window.addEventListener('mousemove', move, { passive: false });
+        window.addEventListener('mouseup', end);
+        window.addEventListener('touchmove', move, { passive: false });
+        window.addEventListener('touchend', end);
+    }
+
+    /* ===================== HISTORIAL ===================== */
+    function saveHistory() {
+        const h = canvas.innerHTML;
+        if (state.history.length > 0 && state.history[state.history.length - 1] === h) return;
+        state.history.push(h);
+        if (state.history.length > 40) state.history.shift();
+    }
+
+    function undo() {
+        if (state.history.length > 1) {
+            state.history.pop();
+            canvas.innerHTML = state.history[state.history.length - 1];
+            rebindAll();
+            scheduleSave();
+        }
+    }
+
+    function rebindAll() {
+        canvas.querySelectorAll('.element').forEach(el => {
+            if (el.dataset.type === 'text_label') {
+                el.onmousedown = (e) => {
+                    if (e.target.tagName === 'INPUT' || e.target.tagName === 'BUTTON') return;
+                    startDragDirect(e, el);
+                };
+                el.ontouchstart = (e) => {
+                    if (e.target.tagName === 'INPUT' || e.target.tagName === 'BUTTON') { selectElement(el); return; }
+                    startDragDirect(e, el);
+                };
+            } else {
+                el.onmousedown = (e) => startDrag(e, el);
+                el.ontouchstart = (e) => startDrag(e, el);
+            }
+            const resizer = el.querySelector('.resizer');
+            if (resizer) {
+                resizer.ontouchstart = (e) => initResizeTouch(e, el);
+                resizer.onmousedown = (e) => initResize(e, el);
+            }
+        });
+    }
+
+    /* ===================== RESET ===================== */
+    function showResetConfirmation() { document.getElementById('confirm-modal').style.display = 'flex'; }
+    function hideResetConfirmation() { document.getElementById('confirm-modal').style.display = 'none'; }
+    function resetCanvas() {
+        canvas.querySelectorAll('.element').forEach(el => el.remove());
+        deselectAll(); hideResetConfirmation();
+        localStorage.removeItem(STORAGE_KEY);
+        saveHistory();
+        showToast('🗑️ Diagrama limpiado');
+    }
+
+    /* ===================== SIDEBAR ===================== */
+    function toggleSidebar() {
+        const sb = document.getElementById('sidebar');
+        const ov = document.getElementById('sidebar-overlay');
+        sb.classList.toggle('open');
+        ov.classList.toggle('active');
+    }
+
+    function closeSidebar() {
+        const sb = document.getElementById('sidebar');
+        const ov = document.getElementById('sidebar-overlay');
+        sb.classList.remove('open');
+        ov.classList.remove('active');
+    }
+
+    /* ===================== ATAJOS TECLADO ===================== */
+    function setupGlobalShortcuts() {
+        window.addEventListener('keydown', (e) => {
+            if (e.target.tagName === 'INPUT') return;
+            if (e.ctrlKey || e.metaKey) {
+                if (e.key.toLowerCase() === 'c') { e.preventDefault(); copyElement(); }
+                else if (e.key.toLowerCase() === 'v') { e.preventDefault(); pasteElement(); }
+                else if (e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
+            }
+            if (e.key === 'Delete' || e.key === 'Backspace') deleteSelected();
+        });
+    }
+
+    /* ===================== TOAST ===================== */
+    function showToast(msg) {
+        const t = document.getElementById('save-toast');
+        t.textContent = msg;
+        t.classList.add('show');
+        setTimeout(() => t.classList.remove('show'), 2200);
+    }
+
+    /* ===================== EXPORT PNG ===================== */
+    async function exportAsImage() {
+        deselectAll();
+        const btn = document.getElementById('btn-export');
+        const originalText = btn.innerText;
+        btn.innerText = '⏳';
+
+        // Calcular bounding box de todos los elementos
+        const elements = canvas.querySelectorAll('.element');
+        if (elements.length === 0) { btn.innerText = originalText; showToast('⚠️ El canvas está vacío'); return; }
+
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        elements.forEach(el => {
+            const l = parseInt(el.style.left), t = parseInt(el.style.top);
+            const w = parseInt(el.style.width), h = parseInt(el.style.height);
+            minX = Math.min(minX, l); minY = Math.min(minY, t);
+            maxX = Math.max(maxX, l + w + 40); maxY = Math.max(maxY, t + h + 40);
+        });
+        const margin = 40;
+        minX -= margin; minY -= margin;
+        const totalW = maxX - minX + margin;
+        const totalH = maxY - minY + margin;
+
+        const scale = 2;
+        const dc = document.createElement('canvas');
+        dc.width = totalW * scale; dc.height = totalH * scale;
+        const ctx = dc.getContext('2d');
+        ctx.scale(scale, scale);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, totalW, totalH);
+
+        for (let el of elements) {
+            const x = parseInt(el.style.left) - minX;
+            const y = parseInt(el.style.top) - minY;
+            const w = parseInt(el.style.width);
+            const h = parseInt(el.style.height);
+            const svgEl = el.querySelector('svg');
+            if (svgEl) {
+                // Clonar SVG con defs globales para el export
+                const clonedSvg = svgEl.cloneNode(true);
+                clonedSvg.setAttribute('width', w);
+                clonedSvg.setAttribute('height', h);
+                // Incrustar defs en el SVG clonado
+                const defsHTML = document.querySelector('svg[style] defs').outerHTML;
+                clonedSvg.insertAdjacentHTML('afterbegin', defsHTML);
+                const svgData = new XMLSerializer().serializeToString(clonedSvg);
+                const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
+                const url = URL.createObjectURL(svgBlob);
+                await new Promise((resolve) => {
+                    const img = new Image();
+                    img.onload = () => { ctx.drawImage(img, x, y, w, h); URL.revokeObjectURL(url); resolve(); };
+                    img.onerror = () => { URL.revokeObjectURL(url); resolve(); };
+                    img.src = url;
+                });
+            }
+            const input = el.querySelector('input');
+            if (input && input.value) {
+                ctx.font = 'bold 13px Segoe UI, sans-serif';
+                ctx.fillStyle = '#202124';
+                ctx.textAlign = 'center';
+                ctx.fillText(input.value, x + w / 2, y + h + 16);
+            }
+        }
+
+        const pngData = dc.toDataURL('image/png');
+
+        // Intentar interfaz Android nativa primero
+        if (window.AndroidBridge && window.AndroidBridge.savePng) {
+            try {
+                window.AndroidBridge.savePng(pngData);
+                btn.innerText = originalText;
+                showToast('✅ Imagen guardada en Galería');
+                return;
+            } catch(err) { console.warn('AndroidBridge error:', err); }
+        }
+
+        // Fallback web: descarga normal
+        const link = document.createElement('a');
+        link.download = 'diagrama_lab.png';
+        link.href = pngData;
+        link.click();
+        btn.innerText = originalText;
+        showToast('✅ Imagen exportada');
+    }
+</script>
+</body>
+</html>
